@@ -1,3 +1,5 @@
+const STORAGE_KEY = "linea_vertical_catalogo_v1";
+
 class Equipamiento {
   constructor(id, nombre, precio, stock, caracteristicas) {
     this.id = id;
@@ -8,12 +10,45 @@ class Equipamiento {
   }
 }
 
-let catalogo = [
+const CATALOGO_INICIAL = [
   new Equipamiento(1, "Arnés Deportivo Regulable", 75000, 5, "Regulable y ligero"),
   new Equipamiento(2, "Pédulas", 120000, 6, "Suela Vibram rígida"),
   new Equipamiento(3, "Cuerda Dinámica 60m 9.8mm", 180000, 2, "Dinámica color rosa"),
   new Equipamiento(4, "Magnesiera + Magnesio 250g", 18000, 8, "Marca ProClimb")
 ];
+
+function cargarCatalogo() {
+  const rawStorage = localStorage.getItem(STORAGE_KEY);
+  if (!rawStorage) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(CATALOGO_INICIAL));
+    return [...CATALOGO_INICIAL];
+  }
+
+  try {
+    const parsed = JSON.parse(rawStorage);
+    const items = Array.isArray(parsed?.items) ? parsed.items : parsed;
+    if (!Array.isArray(items)) return [...CATALOGO_INICIAL];
+
+    return items.map((item) => {
+      const { id, nombre, precio, stock, caracteristicas } = item ?? {};
+      return new Equipamiento(
+        Number(id) || Date.now(),
+        nombre ?? "Equipo sin nombre",
+        Number(precio) || 0,
+        Number(stock) || 0,
+        caracteristicas ?? "Equipamiento de escalada"
+      );
+    });
+  } catch {
+    return [...CATALOGO_INICIAL];
+  }
+}
+
+function guardarCatalogo(lista) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: lista }));
+}
+
+let catalogo = cargarCatalogo();
 
 const formEquipo = document.querySelector("#form-equipo");
 const inputNombre = document.querySelector("#input-nombre");
@@ -32,9 +67,20 @@ function mostrarFeedback(mensaje, esError = false) {
   feedbackMsg.style.color = esError ? "#b42318" : "#067647";
 }
 
-function renderizarCatalogo(lista = catalogo) {
-  contenedorItems.innerHTML = "";
+function filtrarLista() {
+  const termino = (inputBusqueda?.value ?? "").trim().toLowerCase();
+  if (!termino) return catalogo;
 
+  return catalogo.filter((item) => {
+    const { nombre, caracteristicas } = item;
+    return (
+      nombre.toLowerCase().includes(termino) ||
+      (caracteristicas ?? "").toLowerCase().includes(termino)
+    );
+  });
+}
+
+function renderizarCatalogo(lista = catalogo) {
   if (lista.length === 0) {
     contenedorItems.innerHTML = `<p>No hay equipos que coincidan con la búsqueda.</p>`;
     resumenTotal.textContent = "Total en catálogo: $0";
@@ -42,20 +88,22 @@ function renderizarCatalogo(lista = catalogo) {
   }
 
   contenedorItems.innerHTML = lista
-    .map(
-      (item) => `
-        <article class="item-card" data-id="${item.id}">
+    .map((item) => {
+      const { id, nombre, precio, stock, caracteristicas } = item;
+      const detalle = caracteristicas ?? "Sin detalle";
+      return `
+        <article class="item-card" data-id="${id}">
           <div>
-            <h3>${item.nombre}</h3>
-            <p>Precio: $${item.precio.toLocaleString("es-AR")} · Stock: ${item.stock} · ${item.caracteristicas}</p>
+            <h3>${nombre}</h3>
+            <p>Precio: $${precio.toLocaleString("es-AR")} · Stock: ${stock} · ${detalle}</p>
           </div>
-          <button type="button" class="btn-eliminar" data-id="${item.id}">Eliminar</button>
+          <button type="button" class="btn-eliminar" data-id="${id}">Eliminar</button>
         </article>
-      `
-    )
+      `;
+    })
     .join("");
 
-  const totalValor = lista.reduce((acc, item) => acc + item.precio * item.stock, 0);
+  const totalValor = lista.reduce((acc, { precio, stock }) => acc + precio * stock, 0);
   resumenTotal.textContent = `Total en catálogo: $${totalValor.toLocaleString("es-AR")}`;
 }
 
@@ -72,31 +120,28 @@ formEquipo.addEventListener("submit", (event) => {
     return;
   }
 
-  const nuevoId = catalogo.length > 0 ? Math.max(...catalogo.map((e) => e.id)) + 1 : 1;
+  const nuevoId = catalogo.length > 0 ? Math.max(...catalogo.map(({ id }) => id)) + 1 : 1;
   const nuevoEquipo = new Equipamiento(nuevoId, nombre, precio, stock, caracteristicas);
 
-  catalogo.push(nuevoEquipo);
+  catalogo = [...catalogo, nuevoEquipo];
+  guardarCatalogo(catalogo);
   renderizarCatalogo(filtrarLista());
+
   formEquipo.reset();
   inputStock.value = "1";
-  mostrarFeedback(`Se agregó "${nuevoEquipo.nombre}" al catálogo.`);
+
+  const { nombre: nombreAgregado } = nuevoEquipo;
+  mostrarFeedback(`Se agregó "${nombreAgregado}" y se guardó en localStorage.`);
 });
-
-function filtrarLista() {
-  const termino = inputBusqueda.value.trim().toLowerCase();
-  if (!termino) return catalogo;
-
-  return catalogo.filter(
-    (item) =>
-      item.nombre.toLowerCase().includes(termino) ||
-      item.caracteristicas.toLowerCase().includes(termino)
-  );
-}
 
 inputBusqueda.addEventListener("keyup", () => {
   const filtrados = filtrarLista();
   renderizarCatalogo(filtrados);
-  mostrarFeedback(`Mostrando ${filtrados.length} resultado(s) para "${inputBusqueda.value.trim()}".`);
+  const termino = inputBusqueda.value.trim();
+  const textoEstado = termino
+    ? `Mostrando ${filtrados.length} resultado(s) para "${termino}".`
+    : `Mostrando todo el catálogo (${filtrados.length} equipo(s)).`;
+  mostrarFeedback(textoEstado);
 });
 
 contenedorItems.addEventListener("click", (event) => {
@@ -104,13 +149,16 @@ contenedorItems.addEventListener("click", (event) => {
   if (!boton) return;
 
   const idEliminar = Number(boton.dataset.id);
-  const equipoEliminado = catalogo.find((item) => item.id === idEliminar);
-  catalogo = catalogo.filter((item) => item.id !== idEliminar);
+  const equipoEliminado = catalogo.find(({ id }) => id === idEliminar);
+  catalogo = catalogo.filter(({ id }) => id !== idEliminar);
 
+  guardarCatalogo(catalogo);
   renderizarCatalogo(filtrarLista());
-  if (equipoEliminado) {
-    mostrarFeedback(`Se eliminó "${equipoEliminado.nombre}" del catálogo.`, true);
-  }
+
+  const mensajeBaja = equipoEliminado
+    ? `Se eliminó "${equipoEliminado.nombre}" del catálogo y de localStorage.`
+    : "Elemento eliminado.";
+  mostrarFeedback(mensajeBaja, true);
 });
 
-renderizarCatalogo();
+renderizarCatalogo(catalogo);
