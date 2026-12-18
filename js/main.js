@@ -17,17 +17,49 @@ const CATALOGO_INICIAL = [
   new Equipamiento(4, "Magnesiera + Magnesio 250g", 18000, 8, "Marca ProClimb")
 ];
 
-function cargarCatalogo() {
+const formEquipo = document.querySelector("#form-equipo");
+const inputNombre = document.querySelector("#input-nombre");
+const inputPrecio = document.querySelector("#input-precio");
+const inputStock = document.querySelector("#input-stock");
+const inputCaracteristicas = document.querySelector("#input-caracteristicas");
+const inputBusqueda = document.querySelector("#input-busqueda");
+const btnRecargarAsync = document.querySelector("#btn-recargar-async");
+const contenedorItems = document.getElementById("contenedor-items");
+const feedbackMsg = document.querySelector("#feedback-msg");
+const avisoAsync = document.querySelector("#aviso-async");
+const resumenTotal = document.querySelector("#resumen-total");
+
+let catalogo = [];
+let operacionEnCurso = false;
+
+function mostrarFeedback(mensaje, esError = false) {
+  feedbackMsg.textContent = mensaje;
+  feedbackMsg.style.backgroundColor = esError ? "#fef3f2" : "#ecfdf3";
+  feedbackMsg.style.borderColor = esError ? "#fecdca" : "#abefc6";
+  feedbackMsg.style.color = esError ? "#b42318" : "#067647";
+}
+
+function mostrarAvisoTemporizador(mensaje) {
+  if (!avisoAsync) return;
+  avisoAsync.hidden = false;
+  avisoAsync.textContent = mensaje;
+  avisoAsync.style.backgroundColor = "#eff8ff";
+  avisoAsync.style.borderColor = "#b2ddff";
+  avisoAsync.style.color = "#175cd3";
+}
+
+function guardarCatalogo(lista) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: lista }));
+}
+
+function leerStorageSeguro() {
   const rawStorage = localStorage.getItem(STORAGE_KEY);
-  if (!rawStorage) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(CATALOGO_INICIAL));
-    return [...CATALOGO_INICIAL];
-  }
+  if (!rawStorage) return null;
 
   try {
     const parsed = JSON.parse(rawStorage);
     const items = Array.isArray(parsed?.items) ? parsed.items : parsed;
-    if (!Array.isArray(items)) return [...CATALOGO_INICIAL];
+    if (!Array.isArray(items)) return null;
 
     return items.map((item) => {
       const { id, nombre, precio, stock, caracteristicas } = item ?? {};
@@ -40,31 +72,20 @@ function cargarCatalogo() {
       );
     });
   } catch {
-    return [...CATALOGO_INICIAL];
+    return null;
   }
 }
 
-function guardarCatalogo(lista) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: lista }));
-}
-
-let catalogo = cargarCatalogo();
-
-const formEquipo = document.querySelector("#form-equipo");
-const inputNombre = document.querySelector("#input-nombre");
-const inputPrecio = document.querySelector("#input-precio");
-const inputStock = document.querySelector("#input-stock");
-const inputCaracteristicas = document.querySelector("#input-caracteristicas");
-const inputBusqueda = document.querySelector("#input-busqueda");
-const contenedorItems = document.getElementById("contenedor-items");
-const feedbackMsg = document.querySelector("#feedback-msg");
-const resumenTotal = document.querySelector("#resumen-total");
-
-function mostrarFeedback(mensaje, esError = false) {
-  feedbackMsg.textContent = mensaje;
-  feedbackMsg.style.backgroundColor = esError ? "#fef3f2" : "#ecfdf3";
-  feedbackMsg.style.borderColor = esError ? "#fecdca" : "#abefc6";
-  feedbackMsg.style.color = esError ? "#b42318" : "#067647";
+function obtenerCatalogoRemoto(forzarError = false) {
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (forzarError) {
+        reject(new Error("No se pudo procesar la operación, intentá de nuevo."));
+        return;
+      }
+      resolve(CATALOGO_INICIAL.map((e) => ({ ...e })));
+    }, 900);
+  });
 }
 
 function filtrarLista() {
@@ -107,31 +128,64 @@ function renderizarCatalogo(lista = catalogo) {
   resumenTotal.textContent = `Total en catálogo: $${totalValor.toLocaleString("es-AR")}`;
 }
 
+async function cargarCatalogoConAsync(forzarSync = false) {
+  operacionEnCurso = true;
+  if (btnRecargarAsync) btnRecargarAsync.disabled = true;
+
+  try {
+    const desdeStorage = leerStorageSeguro();
+    if (desdeStorage && !forzarSync) {
+      catalogo = desdeStorage;
+      renderizarCatalogo(filtrarLista());
+      mostrarFeedback(`✔️ ${catalogo.length} equipo(s) cargados desde almacenamiento local.`);
+      return;
+    }
+
+    mostrarFeedback("⏳ Cargando productos...");
+    const remotos = await obtenerCatalogoRemoto(false);
+    catalogo = remotos.map(
+      ({ id, nombre, precio, stock, caracteristicas }) =>
+        new Equipamiento(id, nombre, precio, stock, caracteristicas)
+    );
+    guardarCatalogo(catalogo);
+    renderizarCatalogo(filtrarLista());
+    mostrarFeedback(`✔️ ${catalogo.length} equipo(s) cargados.`);
+  } catch (error) {
+    mostrarFeedback(`⚠️ ${error?.message ?? "No se pudo procesar la operación, intentá de nuevo."}`, true);
+  } finally {
+    operacionEnCurso = false;
+    if (btnRecargarAsync) btnRecargarAsync.disabled = false;
+  }
+}
+
 formEquipo.addEventListener("submit", (event) => {
   event.preventDefault();
 
-  const nombre = inputNombre.value.trim();
-  const precio = Number(inputPrecio.value);
-  const stock = Number(inputStock.value);
-  const caracteristicas = inputCaracteristicas.value.trim() || "Equipamiento de escalada";
+  try {
+    const nombre = inputNombre.value.trim();
+    const precio = Number(inputPrecio.value);
+    const stock = Number(inputStock.value);
+    const caracteristicas = inputCaracteristicas.value.trim() || "Equipamiento de escalada";
 
-  if (!nombre || Number.isNaN(precio) || precio <= 0 || Number.isNaN(stock) || stock < 0) {
-    mostrarFeedback("Completá un nombre válido, precio mayor a 0 y stock igual o mayor a 0.", true);
-    return;
+    if (!nombre || Number.isNaN(precio) || precio <= 0 || Number.isNaN(stock) || stock < 0) {
+      throw new Error("Completá un nombre válido, precio mayor a 0 y stock igual o mayor a 0.");
+    }
+
+    const nuevoId = catalogo.length > 0 ? Math.max(...catalogo.map(({ id }) => id)) + 1 : 1;
+    const nuevoEquipo = new Equipamiento(nuevoId, nombre, precio, stock, caracteristicas);
+
+    catalogo = [...catalogo, nuevoEquipo];
+    guardarCatalogo(catalogo);
+    renderizarCatalogo(filtrarLista());
+
+    formEquipo.reset();
+    inputStock.value = "1";
+    mostrarFeedback(`✔️ Se agregó "${nuevoEquipo.nombre}" y se guardó en localStorage.`);
+  } catch (error) {
+    mostrarFeedback(`⚠️ ${error?.message ?? "No se pudo procesar la operación, intentá de nuevo."}`, true);
+  } finally {
+    inputNombre.focus();
   }
-
-  const nuevoId = catalogo.length > 0 ? Math.max(...catalogo.map(({ id }) => id)) + 1 : 1;
-  const nuevoEquipo = new Equipamiento(nuevoId, nombre, precio, stock, caracteristicas);
-
-  catalogo = [...catalogo, nuevoEquipo];
-  guardarCatalogo(catalogo);
-  renderizarCatalogo(filtrarLista());
-
-  formEquipo.reset();
-  inputStock.value = "1";
-
-  const { nombre: nombreAgregado } = nuevoEquipo;
-  mostrarFeedback(`Se agregó "${nombreAgregado}" y se guardó en localStorage.`);
 });
 
 inputBusqueda.addEventListener("keyup", () => {
@@ -148,17 +202,32 @@ contenedorItems.addEventListener("click", (event) => {
   const boton = event.target.closest(".btn-eliminar");
   if (!boton) return;
 
-  const idEliminar = Number(boton.dataset.id);
-  const equipoEliminado = catalogo.find(({ id }) => id === idEliminar);
-  catalogo = catalogo.filter(({ id }) => id !== idEliminar);
+  try {
+    const idEliminar = Number(boton.dataset.id);
+    const equipoEliminado = catalogo.find(({ id }) => id === idEliminar);
+    catalogo = catalogo.filter(({ id }) => id !== idEliminar);
 
-  guardarCatalogo(catalogo);
-  renderizarCatalogo(filtrarLista());
+    guardarCatalogo(catalogo);
+    renderizarCatalogo(filtrarLista());
 
-  const mensajeBaja = equipoEliminado
-    ? `Se eliminó "${equipoEliminado.nombre}" del catálogo y de localStorage.`
-    : "Elemento eliminado.";
-  mostrarFeedback(mensajeBaja, true);
+    const mensajeBaja = equipoEliminado
+      ? `Se eliminó "${equipoEliminado.nombre}" del catálogo y de localStorage.`
+      : "Elemento eliminado.";
+    mostrarFeedback(mensajeBaja, true);
+  } catch {
+    mostrarFeedback("⚠️ No se pudo procesar la operación, intentá de nuevo.", true);
+  }
 });
 
-renderizarCatalogo(catalogo);
+btnRecargarAsync?.addEventListener("click", () => {
+  if (!operacionEnCurso) {
+    void cargarCatalogoConAsync(true);
+  }
+});
+
+// Temporizador asincrónico al ingresar al simulador
+setTimeout(() => {
+  mostrarAvisoTemporizador("🔔 Tip Línea Vertical: cupón ESCALA10 activo hoy en el simulador.");
+}, 2500);
+
+void cargarCatalogoConAsync(false);

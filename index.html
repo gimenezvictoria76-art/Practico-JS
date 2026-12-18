@@ -43,8 +43,12 @@
           Buscar equipo (teclado)
           <input type="search" id="input-busqueda" placeholder="Escribí para filtrar..." />
         </label>
+        <button type="button" id="btn-recargar-async" class="btn-primary">
+          Sincronizar catálogo
+        </button>
         <p id="resumen-total" class="resumen">Total en catálogo: $0</p>
       </div>
+      <div id="aviso-async" class="feedback" role="status" aria-live="polite" hidden></div>
       <div id="feedback-msg" class="feedback" role="status" aria-live="polite">
         Catálogo listo.
       </div>
