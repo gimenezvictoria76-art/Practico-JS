@@ -1,295 +1,116 @@
-// FUNIONES
-
 class Equipamiento {
-  constructor(nombre, stock, caracteristicas, precio) {
+  constructor(id, nombre, precio, stock, caracteristicas) {
+    this.id = id;
     this.nombre = nombre;
+    this.precio = precio;
     this.stock = stock;
     this.caracteristicas = caracteristicas;
-    this.precio = precio;
-  }
-
-  aplicarDescuento(porcentaje) {
-    const descuento = this.precio * (porcentaje / 100);
-    this.precio = this.precio - descuento;
   }
 }
 
-const pedulas = new Equipamiento("Pédulas", 6, "Suela Vibram rígida", 120000);
-const cuerda = new Equipamiento("Cuerda Dinámica 60m 9.8mm", 2, "Dinámica color rosa", 180000);
-const arnes = new Equipamiento("Arnés Deportivo Regulable", 5, "Regulable y ligero", 75000);
-const magnesiera = new Equipamiento("Magnesiera + Magnesio 250g", 8, "Marca ProClimb", 18000);
+let catalogo = [
+  new Equipamiento(1, "Arnés Deportivo Regulable", 75000, 5, "Regulable y ligero"),
+  new Equipamiento(2, "Pédulas", 120000, 6, "Suela Vibram rígida"),
+  new Equipamiento(3, "Cuerda Dinámica 60m 9.8mm", 180000, 2, "Dinámica color rosa"),
+  new Equipamiento(4, "Magnesiera + Magnesio 250g", 18000, 8, "Marca ProClimb")
+];
 
-const equipamientoCatalogo = [pedulas, cuerda, arnes, magnesiera];
+const formEquipo = document.querySelector("#form-equipo");
+const inputNombre = document.querySelector("#input-nombre");
+const inputPrecio = document.querySelector("#input-precio");
+const inputStock = document.querySelector("#input-stock");
+const inputCaracteristicas = document.querySelector("#input-caracteristicas");
+const inputBusqueda = document.querySelector("#input-busqueda");
+const contenedorItems = document.getElementById("contenedor-items");
+const feedbackMsg = document.querySelector("#feedback-msg");
+const resumenTotal = document.querySelector("#resumen-total");
 
-
-// FUNCIONES AUXILIARES
-
-
-function calcularEdad(anioNacimientoText) {
-  const anioNacimiento = parseInt(anioNacimientoText, 10);
-  const anioActual = 2026;
-  return anioActual - anioNacimiento;
+function mostrarFeedback(mensaje, esError = false) {
+  feedbackMsg.textContent = mensaje;
+  feedbackMsg.style.backgroundColor = esError ? "#fef3f2" : "#ecfdf3";
+  feedbackMsg.style.borderColor = esError ? "#fecdca" : "#abefc6";
+  feedbackMsg.style.color = esError ? "#b42318" : "#067647";
 }
 
-const calcularDescuento = (monto, porcentaje) => monto * (porcentaje / 100);
+function renderizarCatalogo(lista = catalogo) {
+  contenedorItems.innerHTML = "";
 
-function procesarProducto(opcion) {
-  let precio = 0;
-
-  switch (opcion) {
-    case "1":
-      alert("✅ Agregaste: Arnés Deportivo Regulable ($75.000)");
-      console.log("Equipo agregado: Arnés Deportivo Regulable ($75.000)");
-      precio = 75000;
-      break;
-    case "2":
-      alert("✅ Agregaste: Pédulas ($120.000)");
-      console.log("Equipo agregado: Pédulas ($120.000)");
-      precio = 120000;
-      break;
-    case "3":
-      alert("✅ Agregaste: Cuerda Dinámica 60m ($180.000)");
-      console.log("Equipo agregado: Cuerda Dinámica 60m ($180.000)");
-      precio = 180000;
-      break;
-    case "4":
-      alert("✅ Agregaste: Magnesiera + Magnesio 250g ($18.000)");
-      console.log("Equipo agregado: Magnesiera + Magnesio 250g ($18.000)");
-      precio = 18000;
-      break;
-    default:
-      alert("❌ Opción no válida. Elegí 1, 2, 3, 4 o escribí 'FIN'.");
-      console.log("Opción inválida ingresada:", opcion);
-      precio = 0;
-      break;
-  }
-
-  return precio;
-}
-
-function mostrarResumen(cliente, edadCliente, cantidadItems, subtotal, totalFinal) {
-  alert(
-    `🎉 ¡Gracias por tu compra en Línea Vertical, ${cliente}!\n\n` +
-    `Llevás ${cantidadItems} ítem(s) de escalada.\n` +
-    `Subtotal: $${subtotal}\n` +
-    `Total final a pagar: $${totalFinal}`
-  );
-
-  console.log("--- RESUMEN DE COTIZACIÓN - LÍNEA VERTICAL ---");
-  console.log("Escalador/a:", cliente);
-  console.log("Edad:", edadCliente);
-  console.log("Cantidad de ítems de escalada:", cantidadItems);
-  console.log("Subtotal:", subtotal);
-  console.log("Total final abonado:", totalFinal);
-}
-
-// ARRAYS Y FUNCIONES DE ORDEN SUPERIOR
-
-function gestionarCatalogo() {
-  const catalogoDisponible = ["cuerda", "casco", "cinta express", "magnesio", "arnés"];
-
-  catalogoDisponible.unshift("mosquetón");
-  catalogoDisponible.push("magnesiera");
-  const equipoAgotado = catalogoDisponible.pop();
-  console.log(`Se ha eliminado el elemento por stock agotado: ${equipoAgotado}`);
-
-  const productoIngresado = prompt("¿Qué equipo estás buscando hoy en el catálogo?");
-
-  if (productoIngresado !== null) {
-    const productoBuscado = productoIngresado.toLowerCase();
-
-    if (catalogoDisponible.includes(productoBuscado)) {
-      const posicion = catalogoDisponible.indexOf(productoBuscado);
-      alert(`¡Sí! Encontramos tu producto en la posición N° ${posicion}`);
-      console.log(`✅ "${productoBuscado}" está disponible en la posición ${posicion}`);
-    } else {
-      alert("Disculpa :( este producto no está disponible");
-      console.log(`❌ "${productoBuscado}" no se encuentra en stock`);
-    }
-  } else {
-    console.log("El usuario canceló la búsqueda en el catálogo.");
-  }
-
-  catalogoDisponible.splice(2, 1, "cuerda pro de 70mts");
-
-  function listarInventario(lista) {
-    console.log("--- INVENTARIO ACTUALIZADO DE LÍNEA VERTICAL ---");
-    for (const equipo of lista) {
-      console.log(`Producto: ${equipo}`);
-    }
-    console.log(`Total de ítems: ${lista.length}`);
-  }
-
-  listarInventario(catalogoDisponible);
-}
-
-function consultarCatalogoAvanzado(catalogo) {
-  const criterio = prompt(
-    "¿Qué querés consultar en el catálogo?\n" +
-    "1. Buscar un equipo por nombre (find)\n" +
-    "2. Filtrar equipos con stock y precio mínimo (filter)\n" +
-    "3. Ver catálogo con 15% OFF simulado (map)\n" +
-    "4. Calcular valor total del inventario (reduce)"
-  );
-
-  if (criterio === null) {
-    console.log("Consulta avanzada cancelada por el usuario.");
+  if (lista.length === 0) {
+    contenedorItems.innerHTML = `<p>No hay equipos que coincidan con la búsqueda.</p>`;
+    resumenTotal.textContent = "Total en catálogo: $0";
     return;
   }
 
-  switch (criterio.trim()) {
-    case "1": {
-      const nombreBuscado = prompt("Escribí el nombre o parte del equipo (ej: Arnés, Pédulas):");
-      if (!nombreBuscado) return;
+  contenedorItems.innerHTML = lista
+    .map(
+      (item) => `
+        <article class="item-card" data-id="${item.id}">
+          <div>
+            <h3>${item.nombre}</h3>
+            <p>Precio: $${item.precio.toLocaleString("es-AR")} · Stock: ${item.stock} · ${item.caracteristicas}</p>
+          </div>
+          <button type="button" class="btn-eliminar" data-id="${item.id}">Eliminar</button>
+        </article>
+      `
+    )
+    .join("");
 
-      const encontrado = catalogo.find(item =>
-        item.nombre.toLowerCase().includes(nombreBuscado.toLowerCase())
-      );
-
-      if (encontrado) {
-        console.log("✅ Equipo encontrado (find):", encontrado);
-        alert(`Encontrado: ${encontrado.nombre} - $${encontrado.precio} (Stock: ${encontrado.stock})`);
-      } else {
-        console.log("❌ No se encontró coincidencia para:", nombreBuscado);
-        alert("No encontramos ese equipo en el catálogo.");
-      }
-      break;
-    }
-
-    case "2": {
-      const precioMinTexto = prompt("¿Precio mínimo a filtrar? (ej: 70000)");
-      const precioMin = Number(precioMinTexto) || 0;
-
-      const filtrados = catalogo.filter(
-        item => item.stock > 0 && item.precio >= precioMin
-      );
-
-      console.log(`✅ Equipos con stock y precio >= ${precioMin} (filter):`, filtrados);
-      alert(`Se encontraron ${filtrados.length} equipo(s). Revisá la consola para el detalle.`);
-      break;
-    }
-
-    case "3": {
-      const catalogoPromo = catalogo.map(item => ({
-        nombre: item.nombre,
-        stock: item.stock,
-        precioOriginal: item.precio,
-        precioPromo: Math.round(item.precio * 0.85)
-      }));
-
-      console.log("✅ Catálogo transformado con 15% OFF (map):", catalogoPromo);
-      alert("Listado promocional generado en consola (sin alterar precios base).");
-      break;
-    }
-
-    case "4": {
-      const valorInventario = catalogo.reduce(
-        (acc, item) => acc + (item.precio * item.stock),
-        0
-      );
-
-      console.log(`✅ Valor total del inventario (reduce): $${valorInventario}`);
-      alert(`Valor total en stock: $${valorInventario}`);
-      break;
-    }
-
-    default:
-      alert("Opción no válida en consulta avanzada.");
-      console.log("Opción inválida en consultarCatalogoAvanzado:", criterio);
-  }
+  const totalValor = lista.reduce((acc, item) => acc + item.precio * item.stock, 0);
+  resumenTotal.textContent = `Total en catálogo: $${totalValor.toLocaleString("es-AR")}`;
 }
 
+formEquipo.addEventListener("submit", (event) => {
+  event.preventDefault();
 
-// SIMULADOR DE COMPRA
+  const nombre = inputNombre.value.trim();
+  const precio = Number(inputPrecio.value);
+  const stock = Number(inputStock.value);
+  const caracteristicas = inputCaracteristicas.value.trim() || "Equipamiento de escalada";
 
-
-function iniciarSimulador() {
-  const nombre = prompt("Ingresá tu nombre");
-  const apellido = prompt("Ingresá tu apellido");
-  const anioNacimientoTexto = prompt("Ingresá tu año de nacimiento (ej: 1995)");
-
-  if (nombre !== null && apellido !== null && anioNacimientoTexto !== null) {
-    const edad = calcularEdad(anioNacimientoTexto);
-    const nombreCompleto = `${nombre} ${apellido}`;
-
-    alert(`¡Hola ${nombreCompleto}! Tenés ${edad} años. Bienvenido/a a Línea Vertical - Equipamiento de Escalada 🧗‍♂️`);
-
-    gestionarCatalogo();
-    consultarCatalogoAvanzado(equipamientoCatalogo);
-
-    let totalCompra = 0;
-    let cantidadProductos = 0;
-    let continuar = true;
-
-    while (continuar) {
-      const producto = prompt(
-        "Seleccioná un equipo ingresando el número:\n" +
-        "1. Arnés Deportivo Regulable - $75.000\n" +
-        "2. Pédulas - $120.000\n" +
-        "3. Cuerda Dinámica 60m 9.8mm - $180.000\n" +
-        "4. Magnesiera + Magnesio 250g - $18.000\n" +
-        "Escribí 'FIN' para terminar la cotización."
-      );
-
-      if (producto === null || producto.toUpperCase() === "FIN") {
-        continuar = false;
-        break;
-      }
-
-      const precioObtenido = procesarProducto(producto);
-
-      if (precioObtenido > 0) {
-        totalCompra += precioObtenido;
-        cantidadProductos++;
-      }
-    }
-
-    if (cantidadProductos > 0) {
-      const metodoPago = prompt(
-        `Subtotal del equipo: $${totalCompra} (${cantidadProductos} ítems)\n\n` +
-        "¿Cómo vas a abonar?\n" +
-        "1. Efectivo / Transferencia (10% OFF)\n" +
-        "2. Tarjeta de Crédito"
-      );
-
-      let totalFinal = totalCompra;
-
-      if (metodoPago === "1") {
-        const descuento = calcularDescuento(totalCompra, 10);
-        totalFinal = totalCompra - descuento;
-        alert(`🎉 ¡Tenés un 10% OFF por abonar en efectivo/transferencia!\nAhorraste: $${descuento}`);
-      }
-
-      mostrarResumen(nombreCompleto, edad, cantidadProductos, totalCompra, totalFinal);
-    } else {
-      alert("No seleccionaste ningún equipo. ¡Nos vemos en la roca! 🧗‍♀️");
-      console.log("El usuario finalizó sin cotizar productos.");
-    }
-  } else {
-    alert("Operación cancelada. ¡Te esperamos la próxima!");
-    console.log("El usuario canceló el inicio de sesión.");
+  if (!nombre || Number.isNaN(precio) || precio <= 0 || Number.isNaN(stock) || stock < 0) {
+    mostrarFeedback("Completá un nombre válido, precio mayor a 0 y stock igual o mayor a 0.", true);
+    return;
   }
+
+  const nuevoId = catalogo.length > 0 ? Math.max(...catalogo.map((e) => e.id)) + 1 : 1;
+  const nuevoEquipo = new Equipamiento(nuevoId, nombre, precio, stock, caracteristicas);
+
+  catalogo.push(nuevoEquipo);
+  renderizarCatalogo(filtrarLista());
+  formEquipo.reset();
+  inputStock.value = "1";
+  mostrarFeedback(`Se agregó "${nuevoEquipo.nombre}" al catálogo.`);
+});
+
+function filtrarLista() {
+  const termino = inputBusqueda.value.trim().toLowerCase();
+  if (!termino) return catalogo;
+
+  return catalogo.filter(
+    (item) =>
+      item.nombre.toLowerCase().includes(termino) ||
+      item.caracteristicas.toLowerCase().includes(termino)
+  );
 }
 
-iniciarSimulador();
+inputBusqueda.addEventListener("keyup", () => {
+  const filtrados = filtrarLista();
+  renderizarCatalogo(filtrados);
+  mostrarFeedback(`Mostrando ${filtrados.length} resultado(s) para "${inputBusqueda.value.trim()}".`);
+});
 
+contenedorItems.addEventListener("click", (event) => {
+  const boton = event.target.closest(".btn-eliminar");
+  if (!boton) return;
 
-// VERIFICACIÓN DE MÉTODOS
+  const idEliminar = Number(boton.dataset.id);
+  const equipoEliminado = catalogo.find((item) => item.id === idEliminar);
+  catalogo = catalogo.filter((item) => item.id !== idEliminar);
 
+  renderizarCatalogo(filtrarLista());
+  if (equipoEliminado) {
+    mostrarFeedback(`Se eliminó "${equipoEliminado.nombre}" del catálogo.`, true);
+  }
+});
 
-console.log("--- CATÁLOGO INICIAL ---");
-console.log(equipamientoCatalogo);
-
-console.log("\n--- APLICANDO DESCUENTOS Y PROBANDO MÉTODOS ---");
-
-pedulas.aplicarDescuento(10);
-console.log(`Precio final de ${pedulas.nombre}: $${pedulas.precio}`);
-
-cuerda.aplicarDescuento(20);
-console.log(`Precio final de ${cuerda.nombre}: $${cuerda.precio}`);
-
-arnes.aplicarDescuento(15);
-console.log(`Precio final de ${arnes.nombre}: $${arnes.precio}`);
-
-magnesiera.aplicarDescuento(5);
-console.log(`Precio final de ${magnesiera.nombre}: $${magnesiera.precio}`);
+renderizarCatalogo();

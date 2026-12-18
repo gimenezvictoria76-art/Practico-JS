@@ -1,25 +1,63 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Línea Vertical - Equipamiento de Escalada</title>
-    <!-- Vinculación del script con defer -->
-    <script src="./js/main.js" defer></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Línea Vertical — Catálogo Dinámico</title>
+  <link rel="stylesheet" href="./css/style.css" />
+  <script src="./js/main.js" defer></script>
 </head>
 <body>
-    <header>
-        <h1>Línea Vertical - Cotizador de Escalada</h1>
-    </header>
+  <header class="header">
+    <h1>Línea Vertical</h1>
+    <p>Simulador de equipamiento de escalada (DOM y Eventos)</p>
+  </header>
 
-    <main>
-        <section>
-            <p>Interactuá con las ventanas emergentes (prompts/alerts) para simular tu compra. Presioná F12 para abrir la consola de desarrollador.</p>
-        </section>
-    </main>
+  <main class="container">
+    <section class="panel" aria-label="Agregar equipamiento">
+      <h2>Agregar equipo</h2>
+      <form id="form-equipo" class="form-grid">
+        <label>
+          Nombre
+          <input type="text" id="input-nombre" placeholder="Ej: Casco ultraliviano" required />
+        </label>
+        <label>
+          Precio ($)
+          <input type="number" id="input-precio" min="1" placeholder="Ej: 95000" required />
+        </label>
+        <label>
+          Stock
+          <input type="number" id="input-stock" min="0" value="1" required />
+        </label>
+        <label>
+          Características
+          <input type="text" id="input-caracteristicas" placeholder="Ej: Certificación UIAA" />
+        </label>
+        <button type="submit" id="btn-agregar" class="btn-primary">+ Agregar</button>
+      </form>
+    </section>
 
-    <footer>
-        <p>&copy; 2026 Línea Vertical - Outdoor Equipment</p>
-    </footer>
+    <section class="panel" aria-label="Buscar y feedback">
+      <div class="toolbar">
+        <label class="search-label">
+          Buscar equipo (teclado)
+          <input type="search" id="input-busqueda" placeholder="Escribí para filtrar..." />
+        </label>
+        <p id="resumen-total" class="resumen">Total en catálogo: $0</p>
+      </div>
+      <div id="feedback-msg" class="feedback" role="status" aria-live="polite">
+        Catálogo listo.
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Listado de equipos">
+      <h2>Catálogo de escalada</h2>
+      <div id="contenedor-items" class="items-list"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>&copy; 2026 Línea Vertical — Outdoor Equipment</p>
+  </footer>
 </body>
 </html>
