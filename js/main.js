@@ -1,7 +1,32 @@
-// FUNCIONES AUX
+// FUNIONES
+
+class Equipamiento {
+  constructor(nombre, stock, caracteristicas, precio) {
+    this.nombre = nombre;
+    this.stock = stock;
+    this.caracteristicas = caracteristicas;
+    this.precio = precio;
+  }
+
+  aplicarDescuento(porcentaje) {
+    const descuento = this.precio * (porcentaje / 100);
+    this.precio = this.precio - descuento;
+  }
+}
+
+const pedulas = new Equipamiento("Pédulas", 6, "Suela Vibram rígida", 120000);
+const cuerda = new Equipamiento("Cuerda Dinámica 60m 9.8mm", 2, "Dinámica color rosa", 180000);
+const arnes = new Equipamiento("Arnés Deportivo Regulable", 5, "Regulable y ligero", 75000);
+const magnesiera = new Equipamiento("Magnesiera + Magnesio 250g", 8, "Marca ProClimb", 18000);
+
+const equipamientoCatalogo = [pedulas, cuerda, arnes, magnesiera];
+
+
+// FUNCIONES AUXILIARES
+
 
 function calcularEdad(anioNacimientoText) {
-  const anioNacimiento = parseInt(anioNacimientoText);
+  const anioNacimiento = parseInt(anioNacimientoText, 10);
   const anioActual = 2026;
   return anioActual - anioNacimiento;
 }
@@ -58,21 +83,16 @@ function mostrarResumen(cliente, edadCliente, cantidadItems, subtotal, totalFina
   console.log("Total final abonado:", totalFinal);
 }
 
-
-// ARRAYS
+// ARRAYS Y FUNCIONES DE ORDEN SUPERIOR
 
 function gestionarCatalogo() {
-
-  // Inicialización semántica de la colección (5 elementos)
   const catalogoDisponible = ["cuerda", "casco", "cinta express", "magnesio", "arnés"];
 
-  // B. Métodos de extremos (unshift, push, pop)
   catalogoDisponible.unshift("mosquetón");
   catalogoDisponible.push("magnesiera");
   const equipoAgotado = catalogoDisponible.pop();
   console.log(`Se ha eliminado el elemento por stock agotado: ${equipoAgotado}`);
 
-  // Búsqueda y validación 
   const productoIngresado = prompt("¿Qué equipo estás buscando hoy en el catálogo?");
 
   if (productoIngresado !== null) {
@@ -90,10 +110,8 @@ function gestionarCatalogo() {
     console.log("El usuario canceló la búsqueda en el catálogo.");
   }
 
-  // Splice para actualizar un índice específico
   catalogoDisponible.splice(2, 1, "cuerda pro de 70mts");
 
-  // Función con for...of para listar inventario formateado
   function listarInventario(lista) {
     console.log("--- INVENTARIO ACTUALIZADO DE LÍNEA VERTICAL ---");
     for (const equipo of lista) {
@@ -102,34 +120,109 @@ function gestionarCatalogo() {
     console.log(`Total de ítems: ${lista.length}`);
   }
 
-  // Reporte final de inventario
   listarInventario(catalogoDisponible);
+}
+
+function consultarCatalogoAvanzado(catalogo) {
+  const criterio = prompt(
+    "¿Qué querés consultar en el catálogo?\n" +
+    "1. Buscar un equipo por nombre (find)\n" +
+    "2. Filtrar equipos con stock y precio mínimo (filter)\n" +
+    "3. Ver catálogo con 15% OFF simulado (map)\n" +
+    "4. Calcular valor total del inventario (reduce)"
+  );
+
+  if (criterio === null) {
+    console.log("Consulta avanzada cancelada por el usuario.");
+    return;
+  }
+
+  switch (criterio.trim()) {
+    case "1": {
+      const nombreBuscado = prompt("Escribí el nombre o parte del equipo (ej: Arnés, Pédulas):");
+      if (!nombreBuscado) return;
+
+      const encontrado = catalogo.find(item =>
+        item.nombre.toLowerCase().includes(nombreBuscado.toLowerCase())
+      );
+
+      if (encontrado) {
+        console.log("✅ Equipo encontrado (find):", encontrado);
+        alert(`Encontrado: ${encontrado.nombre} - $${encontrado.precio} (Stock: ${encontrado.stock})`);
+      } else {
+        console.log("❌ No se encontró coincidencia para:", nombreBuscado);
+        alert("No encontramos ese equipo en el catálogo.");
+      }
+      break;
+    }
+
+    case "2": {
+      const precioMinTexto = prompt("¿Precio mínimo a filtrar? (ej: 70000)");
+      const precioMin = Number(precioMinTexto) || 0;
+
+      const filtrados = catalogo.filter(
+        item => item.stock > 0 && item.precio >= precioMin
+      );
+
+      console.log(`✅ Equipos con stock y precio >= ${precioMin} (filter):`, filtrados);
+      alert(`Se encontraron ${filtrados.length} equipo(s). Revisá la consola para el detalle.`);
+      break;
+    }
+
+    case "3": {
+      const catalogoPromo = catalogo.map(item => ({
+        nombre: item.nombre,
+        stock: item.stock,
+        precioOriginal: item.precio,
+        precioPromo: Math.round(item.precio * 0.85)
+      }));
+
+      console.log("✅ Catálogo transformado con 15% OFF (map):", catalogoPromo);
+      alert("Listado promocional generado en consola (sin alterar precios base).");
+      break;
+    }
+
+    case "4": {
+      const valorInventario = catalogo.reduce(
+        (acc, item) => acc + (item.precio * item.stock),
+        0
+      );
+
+      console.log(`✅ Valor total del inventario (reduce): $${valorInventario}`);
+      alert(`Valor total en stock: $${valorInventario}`);
+      break;
+    }
+
+    default:
+      alert("Opción no válida en consulta avanzada.");
+      console.log("Opción inválida en consultarCatalogoAvanzado:", criterio);
+  }
 }
 
 
 // SIMULADOR DE COMPRA
+
 
 function iniciarSimulador() {
   const nombre = prompt("Ingresá tu nombre");
   const apellido = prompt("Ingresá tu apellido");
   const anioNacimientoTexto = prompt("Ingresá tu año de nacimiento (ej: 1995)");
 
-  // Validamos que no se haya cancelado ningún prompt al inicio
   if (nombre !== null && apellido !== null && anioNacimientoTexto !== null) {
     const edad = calcularEdad(anioNacimientoTexto);
     const nombreCompleto = `${nombre} ${apellido}`;
 
     alert(`¡Hola ${nombreCompleto}! Tenés ${edad} años. Bienvenido/a a Línea Vertical - Equipamiento de Escalada 🧗‍♂️`);
 
-    // Sección de gestión del catálogo y arrays
     gestionarCatalogo();
+    consultarCatalogoAvanzado(equipamientoCatalogo);
 
     let totalCompra = 0;
     let cantidadProductos = 0;
     let continuar = true;
 
     while (continuar) {
-      let producto = prompt(
+      const producto = prompt(
         "Seleccioná un equipo ingresando el número:\n" +
         "1. Arnés Deportivo Regulable - $75.000\n" +
         "2. Pédulas - $120.000\n" +
@@ -143,7 +236,7 @@ function iniciarSimulador() {
         break;
       }
 
-      let precioObtenido = procesarProducto(producto);
+      const precioObtenido = procesarProducto(producto);
 
       if (precioObtenido > 0) {
         totalCompra += precioObtenido;
@@ -168,67 +261,35 @@ function iniciarSimulador() {
       }
 
       mostrarResumen(nombreCompleto, edad, cantidadProductos, totalCompra, totalFinal);
-
     } else {
       alert("No seleccionaste ningún equipo. ¡Nos vemos en la roca! 🧗‍♀️");
       console.log("El usuario finalizó sin cotizar productos.");
     }
-
   } else {
     alert("Operación cancelada. ¡Te esperamos la próxima!");
     console.log("El usuario canceló el inicio de sesión.");
   }
 }
 
-// Simulador de compra completo
 iniciarSimulador();
 
-// OBJETOS
 
-// Definición de la Clase
-class Equipamiento {
-  constructor(nombre, stock, caracteristicas, precio) {
-    this.nombre = nombre;
-    this.stock = stock;
-    this.caracteristicas = caracteristicas;
-    this.precio = precio;
-  }
-
-  // Método de instancia para aplicar descuento
-  aplicarDescuento(porcentaje) {
-    const descuento = this.precio * (porcentaje / 100);
-    this.precio = this.precio - descuento;
-  }
-}
-
-// 2. Instanciación de objetos usando new
-const pedulas = new Equipamiento("Pédulas", 6, "Suela Vibram rígida", 120000);
-const cuerda = new Equipamiento("Cuerda Dinámica 60m 9.8mm", 2, "Dinámica color rosa", 180000);
-const arnes = new Equipamiento("Arnés Deportivo Regulable", 5, "Regulable y ligero", 75000);
-const magnesiera = new Equipamiento("Magnesiera + Magnesio 250g", 8, "Marca ProClimb", 18000);
+// VERIFICACIÓN DE MÉTODOS
 
 
-// 3. Verificación y prueba de métodos en todos los equipos
 console.log("--- CATÁLOGO INICIAL ---");
-console.log(pedulas);
-console.log(cuerda);
-console.log(arnes);
-console.log(magnesiera);
+console.log(equipamientoCatalogo);
 
 console.log("\n--- APLICANDO DESCUENTOS Y PROBANDO MÉTODOS ---");
 
-// Probamos descuento en las pédulas
 pedulas.aplicarDescuento(10);
 console.log(`Precio final de ${pedulas.nombre}: $${pedulas.precio}`);
 
-// Probamos descuento en la cuerda
 cuerda.aplicarDescuento(20);
 console.log(`Precio final de ${cuerda.nombre}: $${cuerda.precio}`);
 
-// Probamos descuento en el arnés
 arnes.aplicarDescuento(15);
 console.log(`Precio final de ${arnes.nombre}: $${arnes.precio}`);
 
-// Probamos descuento en la magnesiera
 magnesiera.aplicarDescuento(5);
 console.log(`Precio final de ${magnesiera.nombre}: $${magnesiera.precio}`);
