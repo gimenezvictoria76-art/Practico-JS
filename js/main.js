@@ -1,4 +1,5 @@
 const STORAGE_KEY = "linea_vertical_catalogo_v1";
+const DATA_URL = "./data.json";
 
 class Equipamiento {
   constructor(id, nombre, precio, stock, caracteristicas) {
@@ -9,13 +10,6 @@ class Equipamiento {
     this.caracteristicas = caracteristicas;
   }
 }
-
-const CATALOGO_INICIAL = [
-  new Equipamiento(1, "Arnés Deportivo Regulable", 75000, 5, "Regulable y ligero"),
-  new Equipamiento(2, "Pédulas", 120000, 6, "Suela Vibram rígida"),
-  new Equipamiento(3, "Cuerda Dinámica 60m 9.8mm", 180000, 2, "Dinámica color rosa"),
-  new Equipamiento(4, "Magnesiera + Magnesio 250g", 18000, 8, "Marca ProClimb")
-];
 
 const formEquipo = document.querySelector("#form-equipo");
 const inputNombre = document.querySelector("#input-nombre");
@@ -32,11 +26,40 @@ const resumenTotal = document.querySelector("#resumen-total");
 let catalogo = [];
 let operacionEnCurso = false;
 
-function mostrarFeedback(mensaje, esError = false) {
+function notificar(mensaje, tipo = "ok") {
+  const colores = {
+    ok: "#067647",
+    info: "#175cd3",
+    error: "#b42318"
+  };
+
+  if (typeof Toastify === "function") {
+    Toastify({
+      text: mensaje,
+      duration: 3000,
+      gravity: "top",
+      position: "right",
+      style: {
+        background: colores[tipo] ?? colores.info,
+        borderRadius: "8px",
+        fontWeight: "600"
+      }
+    }).showToast();
+  }
+}
+
+function mostrarFeedback(mensaje, tipo = "ok") {
+  const estilos = {
+    ok: { bg: "#ecfdf3", border: "#abefc6", color: "#067647" },
+    info: { bg: "#eff8ff", border: "#b2ddff", color: "#175cd3" },
+    error: { bg: "#fef3f2", border: "#fecdca", color: "#b42318" }
+  };
+  const estilo = estilos[tipo] ?? estilos.info;
+
   feedbackMsg.textContent = mensaje;
-  feedbackMsg.style.backgroundColor = esError ? "#fef3f2" : "#ecfdf3";
-  feedbackMsg.style.borderColor = esError ? "#fecdca" : "#abefc6";
-  feedbackMsg.style.color = esError ? "#b42318" : "#067647";
+  feedbackMsg.style.backgroundColor = estilo.bg;
+  feedbackMsg.style.borderColor = estilo.border;
+  feedbackMsg.style.color = estilo.color;
 }
 
 function mostrarAvisoTemporizador(mensaje) {
@@ -52,6 +75,20 @@ function guardarCatalogo(lista) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: lista }));
 }
 
+function normalizarItems(items) {
+  if (!Array.isArray(items)) return [];
+  return items.map((item) => {
+    const { id, nombre, precio, stock, caracteristicas } = item ?? {};
+    return new Equipamiento(
+      Number(id) || Date.now(),
+      nombre ?? "Equipo sin nombre",
+      Number(precio) || 0,
+      Number(stock) || 0,
+      caracteristicas ?? "Equipamiento de escalada"
+    );
+  });
+}
+
 function leerStorageSeguro() {
   const rawStorage = localStorage.getItem(STORAGE_KEY);
   if (!rawStorage) return null;
@@ -59,33 +96,20 @@ function leerStorageSeguro() {
   try {
     const parsed = JSON.parse(rawStorage);
     const items = Array.isArray(parsed?.items) ? parsed.items : parsed;
-    if (!Array.isArray(items)) return null;
-
-    return items.map((item) => {
-      const { id, nombre, precio, stock, caracteristicas } = item ?? {};
-      return new Equipamiento(
-        Number(id) || Date.now(),
-        nombre ?? "Equipo sin nombre",
-        Number(precio) || 0,
-        Number(stock) || 0,
-        caracteristicas ?? "Equipamiento de escalada"
-      );
-    });
+    const normalizados = normalizarItems(items);
+    return normalizados.length > 0 ? normalizados : null;
   } catch {
     return null;
   }
 }
 
-function obtenerCatalogoRemoto(forzarError = false) {
-  return new Promise((resolve, reject) => {
-    setTimeout(() => {
-      if (forzarError) {
-        reject(new Error("No se pudo procesar la operación, intentá de nuevo."));
-        return;
-      }
-      resolve(CATALOGO_INICIAL.map((e) => ({ ...e })));
-    }, 900);
-  });
+async function obtenerCatalogoDesdeJson(url = DATA_URL) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Error HTTP ${response.status} al cargar el catálogo.`);
+  }
+  const data = await response.json();
+  return normalizarItems(data);
 }
 
 function filtrarLista() {
@@ -128,30 +152,36 @@ function renderizarCatalogo(lista = catalogo) {
   resumenTotal.textContent = `Total en catálogo: $${totalValor.toLocaleString("es-AR")}`;
 }
 
-async function cargarCatalogoConAsync(forzarSync = false) {
+async function cargarCatalogoConFetch(forzarSync = false) {
   operacionEnCurso = true;
   if (btnRecargarAsync) btnRecargarAsync.disabled = true;
+  mostrarFeedback("⏳ Cargando productos...", "info");
 
   try {
     const desdeStorage = leerStorageSeguro();
     if (desdeStorage && !forzarSync) {
       catalogo = desdeStorage;
       renderizarCatalogo(filtrarLista());
-      mostrarFeedback(`✔️ ${catalogo.length} equipo(s) cargados desde almacenamiento local.`);
+      mostrarFeedback(`✔️ ${catalogo.length} equipo(s) cargados desde almacenamiento local.`, "ok");
+      notificar("Productos cargados con éxito", "ok");
       return;
     }
 
-    mostrarFeedback("⏳ Cargando productos...");
-    const remotos = await obtenerCatalogoRemoto(false);
-    catalogo = remotos.map(
-      ({ id, nombre, precio, stock, caracteristicas }) =>
-        new Equipamiento(id, nombre, precio, stock, caracteristicas)
-    );
+    const remotos = await obtenerCatalogoDesdeJson(DATA_URL);
+    catalogo = remotos;
     guardarCatalogo(catalogo);
     renderizarCatalogo(filtrarLista());
-    mostrarFeedback(`✔️ ${catalogo.length} equipo(s) cargados.`);
+    mostrarFeedback(`✔️ ${catalogo.length} equipo(s) cargados desde data.json.`, "ok");
+    notificar("Productos cargados con éxito", "ok");
   } catch (error) {
-    mostrarFeedback(`⚠️ ${error?.message ?? "No se pudo procesar la operación, intentá de nuevo."}`, true);
+    const respaldo = leerStorageSeguro();
+    if (respaldo) {
+      catalogo = respaldo;
+      renderizarCatalogo(filtrarLista());
+    }
+    const msg = error?.message ?? "No se pudo cargar el catálogo.";
+    mostrarFeedback(`⚠️ ${msg}`, "error");
+    notificar(msg, "error");
   } finally {
     operacionEnCurso = false;
     if (btnRecargarAsync) btnRecargarAsync.disabled = false;
@@ -180,9 +210,12 @@ formEquipo.addEventListener("submit", (event) => {
 
     formEquipo.reset();
     inputStock.value = "1";
-    mostrarFeedback(`✔️ Se agregó "${nuevoEquipo.nombre}" y se guardó en localStorage.`);
+    mostrarFeedback(`✔️ Se agregó "${nuevoEquipo.nombre}".`, "ok");
+    notificar(`Agregado: ${nuevoEquipo.nombre}`, "ok");
   } catch (error) {
-    mostrarFeedback(`⚠️ ${error?.message ?? "No se pudo procesar la operación, intentá de nuevo."}`, true);
+    const msg = error?.message ?? "No se pudo agregar el equipo.";
+    mostrarFeedback(`⚠️ ${msg}`, "error");
+    notificar(msg, "error");
   } finally {
     inputNombre.focus();
   }
@@ -195,7 +228,7 @@ inputBusqueda.addEventListener("keyup", () => {
   const textoEstado = termino
     ? `Mostrando ${filtrados.length} resultado(s) para "${termino}".`
     : `Mostrando todo el catálogo (${filtrados.length} equipo(s)).`;
-  mostrarFeedback(textoEstado);
+  mostrarFeedback(textoEstado, "info");
 });
 
 contenedorItems.addEventListener("click", (event) => {
@@ -211,23 +244,25 @@ contenedorItems.addEventListener("click", (event) => {
     renderizarCatalogo(filtrarLista());
 
     const mensajeBaja = equipoEliminado
-      ? `Se eliminó "${equipoEliminado.nombre}" del catálogo y de localStorage.`
+      ? `Se eliminó "${equipoEliminado.nombre}" del catálogo.`
       : "Elemento eliminado.";
-    mostrarFeedback(mensajeBaja, true);
+    mostrarFeedback(mensajeBaja, "error");
+    notificar(mensajeBaja, "error");
   } catch {
-    mostrarFeedback("⚠️ No se pudo procesar la operación, intentá de nuevo.", true);
+    const msg = "No se pudo eliminar el equipo.";
+    mostrarFeedback(`⚠️ ${msg}`, "error");
+    notificar(msg, "error");
   }
 });
 
 btnRecargarAsync?.addEventListener("click", () => {
   if (!operacionEnCurso) {
-    void cargarCatalogoConAsync(true);
+    void cargarCatalogoConFetch(true);
   }
 });
 
-// Temporizador asincrónico al ingresar al simulador
 setTimeout(() => {
   mostrarAvisoTemporizador("🔔 Tip Línea Vertical: cupón ESCALA10 activo hoy en el simulador.");
 }, 2500);
 
-void cargarCatalogoConAsync(false);
+void cargarCatalogoConFetch(false);
