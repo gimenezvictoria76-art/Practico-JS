@@ -1,0 +1,34 @@
+[
+  {
+    "id": 1,
+    "nombre": "Arnés deportivo",
+    "precio": 180700,
+    "stock": 5,
+    "caracteristicas": "Perneras regulables, homologado UIAA",
+    "imagen": "./assets/img/logo-arnes.png"
+  },
+  {
+    "id": 2,
+    "nombre": "Pédulas de escalada",
+    "precio": 317000,
+    "stock": 4,
+    "caracteristicas": "Suela adherente para roca y muro",
+    "imagen": "./assets/img/logo-pedulas.png"
+  },
+  {
+    "id": 3,
+    "nombre": "Cuerda dinámica 70m",
+    "precio": 486500,
+    "stock": 3,
+    "caracteristicas": "Simple 9.5 mm, tratamiento dry",
+    "imagen": "./assets/img/foto-cuerda.png"
+  },
+  {
+    "id": 4,
+    "nombre": "Magnesiera con cinturón",
+    "precio": 30000,
+    "stock": 8,
+    "caracteristicas": "Cierre rápido y porta cepillo",
+    "imagen": "./assets/img/logo-magnesiera.png"
+  }
+]

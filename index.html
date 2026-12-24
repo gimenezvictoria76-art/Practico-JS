@@ -3,21 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Línea Vertical — Catálogo Dinámico</title>
+  <title>Línea Vertical — Simulador de Escalada</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css" />
   <link rel="stylesheet" href="./css/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/toastify-js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
+  <script src="./js/storage.js" defer></script>
   <script src="./js/main.js" defer></script>
 </head>
 <body>
   <header class="header">
+  <img
+    src="./assets/img/logo-linea-vertical.png"
+    alt="Logo Línea Vertical — Equipamiento de Escalada"
+    class="header-logo"
+  />
+  <div>
     <h1>Línea Vertical</h1>
-    <p>Simulador de equipamiento de escalada (Fetch, JSON y Librerías)</p>
-  </header>
+    <p>Simulador comercial de equipamiento de escalada</p>
+  </div>
+</header>
 
   <main class="container">
     <section class="panel" aria-label="Agregar equipamiento">
-      <h2>Agregar equipo</h2>
+      <h2>Agregar equipo al catálogo</h2>
       <form id="form-equipo" class="form-grid">
         <label>
           Nombre
@@ -42,13 +51,13 @@
     <section class="panel" aria-label="Buscar y feedback">
       <div class="toolbar">
         <label class="search-label">
-          Buscar equipo (teclado)
+          Buscar equipo
           <input type="search" id="input-busqueda" placeholder="Escribí para filtrar..." />
         </label>
         <button type="button" id="btn-recargar-async" class="btn-primary">
           Sincronizar catálogo
         </button>
-        <p id="resumen-total" class="resumen">Total en catálogo: $0</p>
+        <p id="resumen-total" class="resumen">Valor stock: $0</p>
       </div>
       <div id="aviso-async" class="feedback" role="status" aria-live="polite" hidden></div>
       <div id="feedback-msg" class="feedback" role="status" aria-live="polite">
@@ -59,6 +68,18 @@
     <section class="panel" aria-label="Listado de equipos">
       <h2>Catálogo de escalada</h2>
       <div id="contenedor-items" class="items-list"></div>
+    </section>
+
+    <section class="panel" aria-label="Carrito de compras">
+      <div class="toolbar">
+        <h2>Carrito / Cotización</h2>
+        <p id="total-carrito" class="resumen">Total a pagar: $0</p>
+      </div>
+      <div id="contenedor-carrito" class="items-list"></div>
+      <div class="toolbar">
+        <button type="button" id="btn-vaciar-carrito" class="btn-eliminar">Vaciar carrito</button>
+        <button type="button" id="btn-confirmar-compra" class="btn-primary">Confirmar compra</button>
+      </div>
     </section>
   </main>
 

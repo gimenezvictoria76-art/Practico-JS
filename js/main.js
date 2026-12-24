@@ -1,16 +1,3 @@
-const STORAGE_KEY = "linea_vertical_catalogo_v1";
-const DATA_URL = "./data.json";
-
-class Equipamiento {
-  constructor(id, nombre, precio, stock, caracteristicas) {
-    this.id = id;
-    this.nombre = nombre;
-    this.precio = precio;
-    this.stock = stock;
-    this.caracteristicas = caracteristicas;
-  }
-}
-
 const formEquipo = document.querySelector("#form-equipo");
 const inputNombre = document.querySelector("#input-nombre");
 const inputPrecio = document.querySelector("#input-precio");
@@ -19,14 +6,21 @@ const inputCaracteristicas = document.querySelector("#input-caracteristicas");
 const inputBusqueda = document.querySelector("#input-busqueda");
 const btnRecargarAsync = document.querySelector("#btn-recargar-async");
 const contenedorItems = document.getElementById("contenedor-items");
+const contenedorCarrito = document.getElementById("contenedor-carrito");
+const btnVaciarCarrito = document.querySelector("#btn-vaciar-carrito");
+const btnConfirmarCompra = document.querySelector("#btn-confirmar-compra");
 const feedbackMsg = document.querySelector("#feedback-msg");
 const avisoAsync = document.querySelector("#aviso-async");
 const resumenTotal = document.querySelector("#resumen-total");
+const totalCarritoEl = document.querySelector("#total-carrito");
+
+const LOGO_FALLBACK = "./assets/img/logo-linea-vertical.png";
 
 let catalogo = [];
+let carrito = [];
 let operacionEnCurso = false;
 
-function notificar(mensaje, tipo = "ok") {
+function notificarToast(mensaje, tipo = "ok") {
   const colores = {
     ok: "#067647",
     info: "#175cd3",
@@ -36,11 +30,11 @@ function notificar(mensaje, tipo = "ok") {
   if (typeof Toastify === "function") {
     Toastify({
       text: mensaje,
-      duration: 3000,
+      duration: 2800,
       gravity: "top",
       position: "right",
       style: {
-        background: colores[tipo] ?? colores.info,
+        background: colores[tipo] || colores.info,
         borderRadius: "8px",
         fontWeight: "600"
       }
@@ -54,7 +48,7 @@ function mostrarFeedback(mensaje, tipo = "ok") {
     info: { bg: "#eff8ff", border: "#b2ddff", color: "#175cd3" },
     error: { bg: "#fef3f2", border: "#fecdca", color: "#b42318" }
   };
-  const estilo = estilos[tipo] ?? estilos.info;
+  const estilo = estilos[tipo] || estilos.info;
 
   feedbackMsg.textContent = mensaje;
   feedbackMsg.style.backgroundColor = estilo.bg;
@@ -71,117 +65,293 @@ function mostrarAvisoTemporizador(mensaje) {
   avisoAsync.style.color = "#175cd3";
 }
 
-function guardarCatalogo(lista) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: lista }));
-}
-
-function normalizarItems(items) {
-  if (!Array.isArray(items)) return [];
-  return items.map((item) => {
-    const { id, nombre, precio, stock, caracteristicas } = item ?? {};
-    return new Equipamiento(
-      Number(id) || Date.now(),
-      nombre ?? "Equipo sin nombre",
-      Number(precio) || 0,
-      Number(stock) || 0,
-      caracteristicas ?? "Equipamiento de escalada"
-    );
-  });
-}
-
-function leerStorageSeguro() {
-  const rawStorage = localStorage.getItem(STORAGE_KEY);
-  if (!rawStorage) return null;
-
-  try {
-    const parsed = JSON.parse(rawStorage);
-    const items = Array.isArray(parsed?.items) ? parsed.items : parsed;
-    const normalizados = normalizarItems(items);
-    return normalizados.length > 0 ? normalizados : null;
-  } catch {
-    return null;
-  }
-}
-
-async function obtenerCatalogoDesdeJson(url = DATA_URL) {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Error HTTP ${response.status} al cargar el catálogo.`);
-  }
-  const data = await response.json();
-  return normalizarItems(data);
-}
-
-function filtrarLista() {
+function filtrarCatalogo() {
   const termino = (inputBusqueda?.value ?? "").trim().toLowerCase();
   if (!termino) return catalogo;
 
-  return catalogo.filter((item) => {
-    const { nombre, caracteristicas } = item;
-    return (
-      nombre.toLowerCase().includes(termino) ||
-      (caracteristicas ?? "").toLowerCase().includes(termino)
-    );
+  return catalogo.filter(({ nombre, caracteristicas }) => {
+    const textoNombre = (nombre || "").toLowerCase();
+    const textoDetalle = (caracteristicas || "").toLowerCase();
+    return textoNombre.includes(termino) || textoDetalle.includes(termino);
   });
 }
 
 function renderizarCatalogo(lista = catalogo) {
   if (lista.length === 0) {
     contenedorItems.innerHTML = `<p>No hay equipos que coincidan con la búsqueda.</p>`;
-    resumenTotal.textContent = "Total en catálogo: $0";
+    resumenTotal.textContent = "Valor stock: $0";
     return;
   }
 
   contenedorItems.innerHTML = lista
-    .map((item) => {
-      const { id, nombre, precio, stock, caracteristicas } = item;
-      const detalle = caracteristicas ?? "Sin detalle";
+    .map(({ id, nombre, precio, stock, caracteristicas, imagen }) => {
+      const sinStock = stock <= 0;
+      const etiquetaStock = sinStock ? "Sin stock" : `Stock: ${stock}`;
+      const rutaImagen = inferirImagenPorNombre(nombre, imagen);
+
       return `
         <article class="item-card" data-id="${id}">
+          <img
+            src="${rutaImagen}"
+            alt="${nombre}"
+            class="item-img"
+            loading="lazy"
+            onerror="this.onerror=null;this.src='${LOGO_FALLBACK}';"
+          />
           <div>
             <h3>${nombre}</h3>
-            <p>Precio: $${precio.toLocaleString("es-AR")} · Stock: ${stock} · ${detalle}</p>
+            <p>Precio: $${precio.toLocaleString("es-AR")} · ${etiquetaStock} · ${caracteristicas}</p>
           </div>
-          <button type="button" class="btn-eliminar" data-id="${id}">Eliminar</button>
+          <div class="actions">
+            <button type="button" class="btn-primary btn-comprar" data-id="${id}" ${sinStock ? "disabled" : ""}>
+              ${sinStock ? "Agotado" : "Agregar al carrito"}
+            </button>
+            <button type="button" class="btn-eliminar btn-borrar-catalogo" data-id="${id}">
+              Eliminar
+            </button>
+          </div>
         </article>
       `;
     })
     .join("");
 
-  const totalValor = lista.reduce((acc, { precio, stock }) => acc + precio * stock, 0);
-  resumenTotal.textContent = `Total en catálogo: $${totalValor.toLocaleString("es-AR")}`;
+  const valorStock = catalogo.reduce((acc, { precio, stock }) => acc + precio * stock, 0);
+  resumenTotal.textContent = `Valor stock: $${valorStock.toLocaleString("es-AR")}`;
 }
 
-async function cargarCatalogoConFetch(forzarSync = false) {
+function renderizarCarrito() {
+  if (carrito.length === 0) {
+    contenedorCarrito.innerHTML = `<p>Tu carrito está vacío. Seleccioná un equipo del catálogo.</p>`;
+    totalCarritoEl.textContent = "Total a pagar: $0";
+    return;
+  }
+
+  const filas = [];
+  carrito.forEach(({ id, nombre, precio, cantidad, imagen }) => {
+    const subtotal = precio * cantidad;
+    const rutaImagen = inferirImagenPorNombre(nombre, imagen);
+
+    filas.push(`
+      <article class="item-card" data-id="${id}">
+        <img
+          src="${rutaImagen}"
+          alt="${nombre}"
+          class="item-img"
+          loading="lazy"
+          onerror="this.onerror=null;this.src='${LOGO_FALLBACK}';"
+        />
+        <div>
+          <h3>${nombre}</h3>
+          <p>$${precio.toLocaleString("es-AR")} c/u · Subtotal: $${subtotal.toLocaleString("es-AR")}</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn-primary btn-restar" data-id="${id}">-</button>
+          <span>${cantidad}</span>
+          <button type="button" class="btn-primary btn-sumar" data-id="${id}">+</button>
+          <button type="button" class="btn-eliminar btn-quitar-carrito" data-id="${id}">Quitar</button>
+        </div>
+      </article>
+    `);
+  });
+
+  contenedorCarrito.innerHTML = filas.join("");
+
+  const totalPagar = carrito.reduce((acc, { precio, cantidad }) => acc + precio * cantidad, 0);
+  totalCarritoEl.textContent = `Total a pagar: $${totalPagar.toLocaleString("es-AR")}`;
+}
+
+function agregarAlCarrito(idEquipo) {
+  const equipo = catalogo.find(({ id }) => id === idEquipo);
+  if (!equipo || equipo.stock <= 0) return;
+
+  const rutaImagen = inferirImagenPorNombre(equipo.nombre, equipo.imagen);
+  const existente = carrito.find(({ id }) => id === idEquipo);
+
+  carrito = existente
+    ? carrito.map((item) =>
+        item.id === idEquipo
+          ? { ...item, cantidad: item.cantidad + 1, imagen: inferirImagenPorNombre(item.nombre, item.imagen || rutaImagen) }
+          : item
+      )
+    : [
+        ...carrito,
+        {
+          id: equipo.id,
+          nombre: equipo.nombre,
+          precio: equipo.precio,
+          cantidad: 1,
+          imagen: rutaImagen
+        }
+      ];
+
+  catalogo = catalogo.map((item) =>
+    item.id === idEquipo ? { ...item, stock: Math.max(0, item.stock - 1) } : item
+  );
+
+  guardarCarritoStorage(carrito);
+  guardarCatalogoStorage(catalogo);
+  renderizarCatalogo(filtrarCatalogo());
+  renderizarCarrito();
+  notificarToast(`Agregado al carrito: ${equipo.nombre}`, "ok");
+}
+
+function ajustarCantidadCarrito(idEquipo, delta) {
+  const itemCarrito = carrito.find(({ id }) => id === idEquipo);
+  const itemCatalogo = catalogo.find(({ id }) => id === idEquipo);
+  if (!itemCarrito) return;
+
+  if (delta > 0) {
+    if (!itemCatalogo || itemCatalogo.stock <= 0) {
+      notificarToast("No hay más stock disponible para este equipo", "error");
+      return;
+    }
+    carrito = carrito.map((item) =>
+      item.id === idEquipo ? { ...item, cantidad: item.cantidad + 1 } : item
+    );
+    catalogo = catalogo.map((item) =>
+      item.id === idEquipo ? { ...item, stock: item.stock - 1 } : item
+    );
+  } else {
+    const nuevaCantidad = itemCarrito.cantidad - 1;
+    carrito =
+      nuevaCantidad <= 0
+        ? carrito.filter(({ id }) => id !== idEquipo)
+        : carrito.map((item) =>
+            item.id === idEquipo ? { ...item, cantidad: nuevaCantidad } : item
+          );
+
+    if (itemCatalogo) {
+      catalogo = catalogo.map((item) =>
+        item.id === idEquipo ? { ...item, stock: item.stock + 1 } : item
+      );
+    }
+  }
+
+  guardarCarritoStorage(carrito);
+  guardarCatalogoStorage(catalogo);
+  renderizarCatalogo(filtrarCatalogo());
+  renderizarCarrito();
+}
+
+function quitarDelCarrito(idEquipo) {
+  const itemCarrito = carrito.find(({ id }) => id === idEquipo);
+  if (!itemCarrito) return;
+
+  catalogo = catalogo.map((item) =>
+    item.id === idEquipo ? { ...item, stock: item.stock + itemCarrito.cantidad } : item
+  );
+  carrito = carrito.filter(({ id }) => id !== idEquipo);
+
+  guardarCarritoStorage(carrito);
+  guardarCatalogoStorage(catalogo);
+  renderizarCatalogo(filtrarCatalogo());
+  renderizarCarrito();
+  notificarToast(`Quitado del carrito: ${itemCarrito.nombre}`, "info");
+}
+
+async function vaciarCarritoConConfirmacion() {
+  if (carrito.length === 0) {
+    notificarToast("El carrito ya está vacío", "info");
+    return;
+  }
+
+  const confirmacion =
+    typeof Swal === "function"
+      ? await Swal.fire({
+          title: "¿Vaciar carrito?",
+          text: "Se devolverán las unidades reservadas al stock del catálogo.",
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonText: "Sí, vaciar",
+          cancelButtonText: "Cancelar"
+        })
+      : { isConfirmed: true };
+
+  if (!confirmacion.isConfirmed) return;
+
+  carrito.forEach(({ id, cantidad }) => {
+    catalogo = catalogo.map((item) =>
+      item.id === id ? { ...item, stock: item.stock + cantidad } : item
+    );
+  });
+
+  carrito = [];
+  limpiarCarritoStorage();
+  guardarCatalogoStorage(catalogo);
+  renderizarCatalogo(filtrarCatalogo());
+  renderizarCarrito();
+  notificarToast("Carrito vaciado", "info");
+}
+
+async function confirmarCompra() {
+  if (carrito.length === 0) {
+    notificarToast("Agregá al menos un equipo antes de confirmar", "error");
+    return;
+  }
+
+  const total = carrito.reduce((acc, { precio, cantidad }) => acc + precio * cantidad, 0);
+  const resumen =
+    typeof Swal === "function"
+      ? await Swal.fire({
+          title: "Confirmar compra",
+          html: `Total a abonar: <strong>$${total.toLocaleString("es-AR")}</strong>`,
+          icon: "question",
+          showCancelButton: true,
+          confirmButtonText: "Confirmar pedido",
+          cancelButtonText: "Seguir editando"
+        })
+      : { isConfirmed: true };
+
+  if (!resumen.isConfirmed) return;
+
+  carrito = [];
+  limpiarCarritoStorage();
+  renderizarCarrito();
+  mostrarFeedback(`✔️ Compra confirmada por $${total.toLocaleString("es-AR")}.`, "ok");
+
+  if (typeof Swal === "function") {
+    await Swal.fire({
+      title: "¡Pedido confirmado!",
+      text: `Comprobante generado por $${total.toLocaleString("es-AR")}.`,
+      icon: "success"
+    });
+  }
+}
+
+async function iniciarAplicacion(forzarFetch = false) {
   operacionEnCurso = true;
   if (btnRecargarAsync) btnRecargarAsync.disabled = true;
-  mostrarFeedback("⏳ Cargando productos...", "info");
+  mostrarFeedback("⏳ Cargando catálogo...", "info");
 
   try {
-    const desdeStorage = leerStorageSeguro();
-    if (desdeStorage && !forzarSync) {
+    carrito = leerCarritoStorage();
+    const desdeStorage = leerCatalogoStorage();
+
+    if (desdeStorage && !forzarFetch) {
       catalogo = desdeStorage;
-      renderizarCatalogo(filtrarLista());
+      renderizarCatalogo(filtrarCatalogo());
+      renderizarCarrito();
       mostrarFeedback(`✔️ ${catalogo.length} equipo(s) cargados desde almacenamiento local.`, "ok");
-      notificar("Productos cargados con éxito", "ok");
       return;
     }
 
-    const remotos = await obtenerCatalogoDesdeJson(DATA_URL);
-    catalogo = remotos;
-    guardarCatalogo(catalogo);
-    renderizarCatalogo(filtrarLista());
+    const datosJson = await fetchCatalogoJson(DATA_URL);
+    catalogo = datosJson;
+    guardarCatalogoStorage(catalogo);
+    renderizarCatalogo(filtrarCatalogo());
+    renderizarCarrito();
     mostrarFeedback(`✔️ ${catalogo.length} equipo(s) cargados desde data.json.`, "ok");
-    notificar("Productos cargados con éxito", "ok");
+    notificarToast("Catálogo sincronizado con éxito", "ok");
   } catch (error) {
-    const respaldo = leerStorageSeguro();
+    const respaldo = leerCatalogoStorage();
     if (respaldo) {
       catalogo = respaldo;
-      renderizarCatalogo(filtrarLista());
+      renderizarCatalogo(filtrarCatalogo());
+      renderizarCarrito();
     }
-    const msg = error?.message ?? "No se pudo cargar el catálogo.";
-    mostrarFeedback(`⚠️ ${msg}`, "error");
-    notificar(msg, "error");
+    const mensaje = error?.message || "No se pudo cargar el catálogo.";
+    mostrarFeedback(`⚠️ ${mensaje}`, "error");
+    notificarToast(mensaje, "error");
   } finally {
     operacionEnCurso = false;
     if (btnRecargarAsync) btnRecargarAsync.disabled = false;
@@ -198,71 +368,107 @@ formEquipo.addEventListener("submit", (event) => {
     const caracteristicas = inputCaracteristicas.value.trim() || "Equipamiento de escalada";
 
     if (!nombre || Number.isNaN(precio) || precio <= 0 || Number.isNaN(stock) || stock < 0) {
-      throw new Error("Completá un nombre válido, precio mayor a 0 y stock igual o mayor a 0.");
+      throw new Error("Completá nombre, precio mayor a 0 y stock válido.");
     }
 
     const nuevoId = catalogo.length > 0 ? Math.max(...catalogo.map(({ id }) => id)) + 1 : 1;
-    const nuevoEquipo = new Equipamiento(nuevoId, nombre, precio, stock, caracteristicas);
+    const nuevoEquipo = {
+      id: nuevoId,
+      nombre,
+      precio,
+      stock,
+      caracteristicas,
+      imagen: inferirImagenPorNombre(nombre)
+    };
 
     catalogo = [...catalogo, nuevoEquipo];
-    guardarCatalogo(catalogo);
-    renderizarCatalogo(filtrarLista());
+    guardarCatalogoStorage(catalogo);
+    renderizarCatalogo(filtrarCatalogo());
 
     formEquipo.reset();
     inputStock.value = "1";
-    mostrarFeedback(`✔️ Se agregó "${nuevoEquipo.nombre}".`, "ok");
-    notificar(`Agregado: ${nuevoEquipo.nombre}`, "ok");
+    mostrarFeedback(`✔️ Se agregó "${nombre}" al catálogo.`, "ok");
+    notificarToast(`Agregado: ${nombre}`, "ok");
   } catch (error) {
-    const msg = error?.message ?? "No se pudo agregar el equipo.";
-    mostrarFeedback(`⚠️ ${msg}`, "error");
-    notificar(msg, "error");
+    const mensaje = error?.message || "No se pudo agregar el equipo.";
+    mostrarFeedback(`⚠️ ${mensaje}`, "error");
+    notificarToast(mensaje, "error");
   } finally {
     inputNombre.focus();
   }
 });
 
 inputBusqueda.addEventListener("keyup", () => {
-  const filtrados = filtrarLista();
+  const filtrados = filtrarCatalogo();
   renderizarCatalogo(filtrados);
   const termino = inputBusqueda.value.trim();
-  const textoEstado = termino
+  const texto = termino
     ? `Mostrando ${filtrados.length} resultado(s) para "${termino}".`
     : `Mostrando todo el catálogo (${filtrados.length} equipo(s)).`;
-  mostrarFeedback(textoEstado, "info");
+  mostrarFeedback(texto, "info");
 });
 
 contenedorItems.addEventListener("click", (event) => {
-  const boton = event.target.closest(".btn-eliminar");
-  if (!boton) return;
-
-  try {
-    const idEliminar = Number(boton.dataset.id);
-    const equipoEliminado = catalogo.find(({ id }) => id === idEliminar);
-    catalogo = catalogo.filter(({ id }) => id !== idEliminar);
-
-    guardarCatalogo(catalogo);
-    renderizarCatalogo(filtrarLista());
-
-    const mensajeBaja = equipoEliminado
-      ? `Se eliminó "${equipoEliminado.nombre}" del catálogo.`
-      : "Elemento eliminado.";
-    mostrarFeedback(mensajeBaja, "error");
-    notificar(mensajeBaja, "error");
-  } catch {
-    const msg = "No se pudo eliminar el equipo.";
-    mostrarFeedback(`⚠️ ${msg}`, "error");
-    notificar(msg, "error");
+  const btnComprar = event.target.closest(".btn-comprar");
+  if (btnComprar) {
+    agregarAlCarrito(Number(btnComprar.dataset.id));
+    return;
   }
+
+  const btnBorrar = event.target.closest(".btn-borrar-catalogo");
+  if (!btnBorrar) return;
+
+  const idBorrar = Number(btnBorrar.dataset.id);
+  const equipo = catalogo.find(({ id }) => id === idBorrar);
+  catalogo = catalogo.filter(({ id }) => id !== idBorrar);
+  carrito = carrito.filter(({ id }) => id !== idBorrar);
+
+  guardarCatalogoStorage(catalogo);
+  guardarCarritoStorage(carrito);
+  renderizarCatalogo(filtrarCatalogo());
+  renderizarCarrito();
+
+  const mensaje = equipo ? `Eliminado: ${equipo.nombre}` : "Equipo eliminado";
+  mostrarFeedback(`⚠️ ${mensaje}.`, "error");
+  notificarToast(mensaje, "error");
+});
+
+contenedorCarrito.addEventListener("click", (event) => {
+  const target = event.target;
+  const btnSumar = target.closest(".btn-sumar");
+  if (btnSumar) {
+    ajustarCantidadCarrito(Number(btnSumar.dataset.id), 1);
+    return;
+  }
+
+  const btnRestar = target.closest(".btn-restar");
+  if (btnRestar) {
+    ajustarCantidadCarrito(Number(btnRestar.dataset.id), -1);
+    return;
+  }
+
+  const btnQuitar = target.closest(".btn-quitar-carrito");
+  if (btnQuitar) {
+    quitarDelCarrito(Number(btnQuitar.dataset.id));
+  }
+});
+
+btnVaciarCarrito?.addEventListener("click", () => {
+  void vaciarCarritoConConfirmacion();
+});
+
+btnConfirmarCompra?.addEventListener("click", () => {
+  void confirmarCompra();
 });
 
 btnRecargarAsync?.addEventListener("click", () => {
   if (!operacionEnCurso) {
-    void cargarCatalogoConFetch(true);
+    void iniciarAplicacion(true);
   }
 });
 
 setTimeout(() => {
-  mostrarAvisoTemporizador("🔔 Tip Línea Vertical: cupón ESCALA10 activo hoy en el simulador.");
+  mostrarAvisoTemporizador("🔔 Utilizá el código NOELESCALA para acceder a un descuento exclusivo.");
 }, 2500);
 
-void cargarCatalogoConFetch(false);
+void iniciarAplicacion(false);
